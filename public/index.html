@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Post App — SeLove</title>
+  <style>
+    body { font-family: sans-serif; padding: 20px; max-width: 800px; margin: 0 auto; }
+    .form { margin-bottom: 30px; padding: 15px; border: 1px solid #ccc; border-radius: 8px; }
+    input, button, select, textarea { padding: 8px; margin: 5px 0; width: 100%; box-sizing: border-box; }
+    button { background: gold; border: none; cursor: pointer; font-weight: bold; }
+    .posts { margin-top: 30px; }
+    .post { border-bottom: 1px solid #eee; padding: 10px 0; }
+    .post a { color: #0066cc; }
+  </style>
+</head>
+<body>
+  <h1>Post App — SeLove</h1>
+
+
+  <div class="form">
+    <h3>Создать пользователя</h3>
+    <form id="userForm">
+      <input name="username" placeholder="Имя пользователя (обязательно)" required />
+      <input name="email" type="email" placeholder="Email (необязательно)" />
+      <button type="submit">Создать</button>
+    </form>
+  </div>
+
+  <div class="form">
+    <h3>Создать пост</h3>
+    <form id="postForm" enctype="multipart/form-data">
+      <input name="user_id" type="number" placeholder="ID пользователя (обязательно)" required min="1" />
+      <input name="title" placeholder="Заголовок" />
+      <textarea name="content" placeholder="Текст поста"></textarea>
+      <input name="file" type="file" accept="image/*,video/*,audio/*,.pdf,.txt,.doc,.docx" />
+      <button type="submit">Опубликовать пост</button>
+    </form>
+  </div>
+
+
+  <div class="posts">
+    <h3>Все посты</h3>
+    <button id="loadPosts">Загрузить посты</button>
+    <div id="postsList"></div>
+  </div>
+
+  <script>
+ 
+    document.getElementById('userForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const data = {
+        username: form.username.value.trim(),
+        email: form.email.value.trim() || null
+      };
+
+      if (!data.username) {
+        alert('Имя пользователя обязательно');
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+
+        const text = await res.text();
+        console.log('Ответ сервера:', text);
+
+        if (res.ok) {
+          const result = JSON.parse(text);
+          alert(`Пользователь создан!\nID: ${result.id}\nИмя: ${result.username}`);
+        } else {
+          alert(`Ошибка ${res.status}: ${text}`);
+        }
+      } catch (err) {
+        console.error('Сетевая ошибка:', err);
+        alert(' Не удалось подключиться к серверу. Убедитесь, что он запущен.');
+      }
+    });
+
+   
+    document.getElementById('postForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const formData = new FormData(e.target);
+
+    
+      if (!formData.get('user_id')) {
+        alert('❌ Укажите ID пользователя');
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/posts', {
+          method: 'POST',
+          body: formData 
+        });
+
+        const text = await res.text();
+        console.log('Ответ сервера:', text);
+
+        if (res.ok) {
+          const result = JSON.parse(text);
+          alert(`✅ Пост создан!\nID: ${result.id}\nФайл: ${result.file_path || 'нет'}`);
+        } else {
+          alert(`❌ Ошибка ${res.status}: ${text}`);
+        }
+      } catch (err) {
+        console.error('Сетевая ошибка:', err);
+        alert('❌ Не удалось отправить пост.');
+      }
+    });
+
+    document.getElementById('loadPosts').addEventListener('click', async () => {
+      try {
+        const res = await fetch('/api/posts');
+        const text = await res.text();
+        console.log('Посты:', text);
+
+        if (!res.ok) {
+          alert(`❌ Ошибка загрузки: ${text}`);
+          return;
+        }
+
+        const posts = JSON.parse(text);
+        const list = document.getElementById('postsList');
+
+        if (posts.length === 0) {
+          list.innerHTML = '<p>Нет постов.</p>';
+          return;
+        }
+
+        list.innerHTML = posts.map(post => `
+          <div class="post">
+            <strong>${post.title || 'Без заголовка'}</strong> — @${post.username}<br>
+            <small>${post.content || ''}</small><br>
+            ${post.file_path ? `<a href="/uploads/${post.file_path}" target="_blank">📎 Файл / Изображение</a>` : ''}
+          </div>
+        `).join('');
+      } catch (err) {
+        console.error('Ошибка:', err);
+        alert('❌ Не удалось загрузить посты.');
+      }
+    });
+  </script>
+</body>
+</html>
